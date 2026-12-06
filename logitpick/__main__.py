@@ -6,7 +6,10 @@ import argparse
 import json
 import sys
 import unittest
+from decimal import Decimal
 from pathlib import Path
+
+from .context import RUN_BUDGET_USD
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -16,7 +19,13 @@ def _add_src() -> None:
         sys.path.insert(0, str(ROOT))
 
 
+def _limit_error(e: Exception) -> int:
+    print(json.dumps({"code": type(e).__name__, "message": str(e)}), file=sys.stderr)
+    return 4
+
+
 def cmd_pick(args: argparse.Namespace) -> int:
+    from .context import BudgetExceeded, ContextTooLarge, MeteredBackend, Spend, UnpricedModel
     from .engine import pick
     from .ollama import OllamaBackend, OllamaError
     from .pick_payload import build_pick_payload
@@ -32,13 +41,17 @@ def cmd_pick(args: argparse.Namespace) -> int:
             model=args.model,
         )
         req = parse_request(raw)
-        result = pick(req, OllamaBackend(keep_alive=args.keep_alive))
+        spend = Spend(budget_usd=args.budget_usd)
+        result = pick(req, MeteredBackend(OllamaBackend(keep_alive=args.keep_alive), spend))
     except PickError as e:
         print(json.dumps(e.as_dict()), file=sys.stderr)
         return 2
     except OllamaError as e:
         print(json.dumps({"code": "upstream", "message": str(e)}), file=sys.stderr)
         return 3
+    except (BudgetExceeded, ContextTooLarge, UnpricedModel) as e:
+        return _limit_error(e)
+    result["spend"] = spend.summary()
     print(json.dumps(result, indent=2))
     return 0
 
@@ -46,7 +59,7 @@ def cmd_pick(args: argparse.Namespace) -> int:
 def cmd_serve(args: argparse.Namespace) -> int:
     from .serve import serve
 
-    httpd = serve(args.host, args.port)
+    httpd = serve(args.host, args.port, budget_usd=args.budget_usd)
     print(f"logitpick on http://{args.host}:{args.port}  POST /v1/pick", file=sys.stderr)
     try:
         httpd.serve_forever()
@@ -64,6 +77,7 @@ def cmd_test(args: argparse.Namespace) -> int:
 
 
 def cmd_gate(args: argparse.Namespace) -> int:
+    from .context import BudgetExceeded, ContextTooLarge, MeteredBackend, Spend, UnpricedModel
     from .gate import gate
     from .ollama import OllamaBackend, OllamaError
 
@@ -77,13 +91,17 @@ def cmd_gate(args: argparse.Namespace) -> int:
         text = path.read_text(encoding="utf-8")
 
     backend = None
+    spend = Spend(budget_usd=args.budget_usd)
     if args.with_model:
-        backend = OllamaBackend(keep_alive="0")
+        backend = MeteredBackend(OllamaBackend(keep_alive="0"), spend)
     try:
         out = gate(text, title=args.title, body=args.body, backend=backend, model=args.model)
     except OllamaError as e:
         print(json.dumps({"code": "upstream", "message": str(e)}), file=sys.stderr)
         return 3
+    except (BudgetExceeded, ContextTooLarge, UnpricedModel) as e:
+        return _limit_error(e)
+    out["spend"] = spend.summary()
     print(json.dumps(out, indent=2))
     return 0 if out["verdict"] in ("merge", "nits") else 1
 
@@ -127,11 +145,13 @@ def build_parser() -> argparse.ArgumentParser:
     pick_p.add_argument("--id", default="q")
     pick_p.add_argument("--model", default="llama3.2")
     pick_p.add_argument("--keep-alive", default="0", help="Ollama keep_alive; default 0 unloads after the call")
+    pick_p.add_argument("--budget-usd", type=Decimal, default=RUN_BUDGET_USD, help="hard stop for this run's model spend")
     pick_p.set_defaults(func=cmd_pick)
 
     serve_p = sub.add_parser("serve", help="loopback HTTP")
     serve_p.add_argument("--host", default="127.0.0.1")
     serve_p.add_argument("--port", type=int, default=7340)
+    serve_p.add_argument("--budget-usd", type=Decimal, default=RUN_BUDGET_USD, help="hard stop for this server's model spend")
     serve_p.set_defaults(func=cmd_serve)
 
     gate_p = sub.add_parser("gate", help="scan-first PR verdict; model off unless --with-model")
@@ -140,6 +160,7 @@ def build_parser() -> argparse.ArgumentParser:
     gate_p.add_argument("--body", default="")
     gate_p.add_argument("--with-model", action="store_true", help="optional local Ollama yes/no; never unblocks secrets")
     gate_p.add_argument("--model", default="llama3.2")
+    gate_p.add_argument("--budget-usd", type=Decimal, default=RUN_BUDGET_USD, help="hard stop for this run's model spend")
     gate_p.set_defaults(func=cmd_gate)
 
     compact_p = sub.add_parser("compact", help="keep/drop tool traces; last observation per path/cmd")
