@@ -4,7 +4,7 @@ Read README.md and CONTRIBUTING.md, including the linked writing guide.
 Use that guide for new prose; keep commands, measurements, and restrictions exact.
 Preserve frozen datasets and implementation.
 Run affected offline checks. No model calls, installs or publication by default.
-Use the supplied skills/context map; no private domain memory is bundled.
+Use the Jev workflows and context map from https://github.com/rustybladerunner/jev-skills; no private domain memory is bundled.
 
 Before every public push or release, follow the public-content review linked in
 CONTRIBUTING.md. Review exact files, artifacts, commit metadata and newly reachable
