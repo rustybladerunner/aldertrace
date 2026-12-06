@@ -6,13 +6,14 @@ any Backend, so `pick`, `gate` and `serve` all pass through the same checks.
 
 from __future__ import annotations
 
+import argparse
 import logging
 import math
 import threading
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from .ollama import Backend, NextToken
+from .ollama import Backend, NextToken, OllamaUnreachable
 from .schema import MAX_STATE_CHARS
 
 log = logging.getLogger("logitpick.spend")
@@ -29,9 +30,14 @@ MAX_RESULT = MAX_STATE_CHARS // 2
 # 4,000-token prompt over 8 questions at the chat rate below is $0.0128 per pick.
 COMPACT_AT = 4_000
 
-# Characters per token for the pre-call estimate (English text averages near 4).
-# The charge uses Ollama's reported prompt_eval_count when it is present.
+# Characters per token for the COMPACT_AT size check (English text averages near 4).
 CHARS_PER_TOKEN = 4
+
+# Tokens Ollama's chat template adds around the prompt. The budget reserves the
+# prompt's UTF-8 byte count plus this: a byte-level tokenizer never emits more
+# tokens than bytes, so the reservation is an upper bound and the settled charge
+# (Ollama's prompt_eval_count) cannot take the run past its budget.
+TEMPLATE_TOKENS = 256
 
 # Default per-run budget in USD. Local models cost $0, so this only bites when a
 # priced model is used; a run needs an explicit, larger budget to spend more.
@@ -80,6 +86,22 @@ def estimate_tokens(text: str) -> int:
     return math.ceil(len(text) / CHARS_PER_TOKEN)
 
 
+def max_prompt_tokens(text: str) -> int:
+    """Upper bound on the prompt tokens Ollama will report for `text`."""
+    return len(text.encode("utf-8")) + TEMPLATE_TOKENS
+
+
+def parse_budget(text: str) -> Decimal:
+    """argparse type for --budget-usd: a finite, non-negative dollar amount."""
+    try:
+        value = Decimal(text)
+    except ArithmeticError:
+        raise argparse.ArgumentTypeError(f"not a dollar amount: {text!r}") from None
+    if not value.is_finite() or value < 0:
+        raise argparse.ArgumentTypeError(f"budget must be a finite amount >= 0, got {text!r}")
+    return value
+
+
 def price_for(model: str) -> tuple[Decimal, Decimal]:
     if model in PRICE:
         return PRICE[model]
@@ -115,6 +137,11 @@ class Spend:
             self.reserved_usd += worst
         return worst
 
+    def release(self, reservation: Decimal) -> None:
+        """Return a reservation for a call that was never sent."""
+        with self._lock:
+            self.reserved_usd -= reservation
+
     def settle(self, reservation: Decimal, model: str, input_tokens: int, output_tokens: int) -> Decimal:
         cost = cost_usd(model, input_tokens, output_tokens)
         with self._lock:
@@ -128,6 +155,8 @@ class Spend:
                 "spent_usd": str(self.spent_usd),
             }
             self.calls.append(row)
+        if cost > reservation:
+            log.warning("model call cost $%s, above its $%s reservation", cost, reservation)
         log.info("model call %s", row)
         return cost
 
@@ -156,10 +185,15 @@ class MeteredBackend:
                 f"prompt is about {estimated} tokens (limit {COMPACT_AT}); "
                 "compact the trace with `python -m logitpick compact` first"
             )
-        reservation = self.spend.reserve(model, estimated, self.MAX_OUTPUT_TOKENS)
-        # If the call raises, the reservation stays: a failed send may still be billed.
-        result = self.backend.next_token(prompt, model=model)
-        input_tokens = result.prompt_eval_count if result.prompt_eval_count is not None else estimated
+        ceiling = max_prompt_tokens(prompt)
+        reservation = self.spend.reserve(model, ceiling, self.MAX_OUTPUT_TOKENS)
+        try:
+            result = self.backend.next_token(prompt, model=model)
+        except OllamaUnreachable:
+            self.spend.release(reservation)  # never connected, so never billed
+            raise
+        # Any other failure keeps its reservation: the request may have been billed.
+        input_tokens = result.prompt_eval_count if result.prompt_eval_count is not None else ceiling
         output_tokens = result.eval_count if result.eval_count is not None else self.MAX_OUTPUT_TOKENS
         self.spend.settle(reservation, model, input_tokens, output_tokens)
         return result

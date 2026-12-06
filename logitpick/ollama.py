@@ -35,6 +35,10 @@ class OllamaError(RuntimeError):
     pass
 
 
+class OllamaUnreachable(OllamaError):
+    """No connection was made, so the request was never sent or billed."""
+
+
 class OllamaBackend:
     def __init__(self, host: str = DEFAULT_HOST, timeout: float = 180.0, keep_alive: str = "5m") -> None:
         if not host.startswith("http://127.0.0.1") and not host.startswith("http://localhost"):
@@ -72,7 +76,7 @@ class OllamaBackend:
             detail = e.read().decode("utf-8", errors="replace")[:500]
             raise OllamaError(f"Ollama HTTP {e.code}: {detail}") from e
         except urllib.error.URLError as e:
-            raise OllamaError(f"Ollama unreachable at {self.host}: {e}") from e
+            raise OllamaUnreachable(f"Ollama unreachable at {self.host}: {e}") from e
 
         generated = data.get("response")
         rows = data.get("logprobs")

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import argparse
+import threading
 import unittest
 from decimal import Decimal
 
@@ -15,10 +17,12 @@ from logitpick.context import (
     UnpricedModel,
     cap_result,
     cost_usd,
+    max_prompt_tokens,
+    parse_budget,
 )
 from logitpick.engine import pick
 from logitpick.gate import gate
-from logitpick.ollama import NextToken, TokenAlt
+from logitpick.ollama import NextToken, OllamaError, OllamaUnreachable, TokenAlt
 from logitpick.schema import parse_request
 
 PRICED = "jev-1.13.0"  # a PRICE entry that passes the schema's tag check
@@ -100,17 +104,17 @@ class SpendTests(unittest.TestCase):
 
     def test_priced_model_accumulates_reported_tokens(self) -> None:
         spend = Spend(budget_usd=Decimal("1"))
-        metered = MeteredBackend(CountingBackend(prompt_eval_count=1000), spend)
+        metered = MeteredBackend(CountingBackend(prompt_eval_count=100), spend)
         pick(_request("state", PRICED, questions=3), metered)
-        self.assertEqual(spend.spent_usd, 3 * cost_usd(PRICED, 1000, 1))
+        self.assertEqual(spend.spent_usd, 3 * cost_usd(PRICED, 100, 1))
         self.assertEqual(spend.calls[-1]["spent_usd"], str(spend.spent_usd))
 
     def test_budget_stop_sends_nothing_past_the_budget(self) -> None:
-        per_call = cost_usd(PRICED, 1000, 1)
+        prompt = "p" * 4000
+        per_call = cost_usd(PRICED, max_prompt_tokens(prompt), 1)
         spend = Spend(budget_usd=per_call * 2)
-        backend = CountingBackend(prompt_eval_count=1000)
+        backend = CountingBackend(prompt_eval_count=max_prompt_tokens(prompt))
         metered = MeteredBackend(backend, spend)
-        prompt = "p" * 4000  # estimates to 1,000 tokens
         metered.next_token(prompt, model=PRICED)
         metered.next_token(prompt, model=PRICED)
         with self.assertRaises(BudgetExceeded):
@@ -118,12 +122,78 @@ class SpendTests(unittest.TestCase):
         self.assertEqual(backend.calls, 2)
         self.assertLessEqual(spend.spent_usd, spend.budget_usd)
 
-    def test_concurrent_questions_cannot_overshoot(self) -> None:
-        spend = Spend(budget_usd=cost_usd(PRICED, 10, 1) * 2)
-        backend = CountingBackend(prompt_eval_count=10)
-        with self.assertRaises(BudgetExceeded):
-            pick(_request("s" * 20, PRICED, questions=8), MeteredBackend(backend, spend))
-        self.assertLessEqual(spend.spent_usd + spend.reserved_usd, spend.budget_usd)
+    def test_concurrent_calls_in_flight_cannot_overshoot(self) -> None:
+        # Every call blocks inside the backend until all 6 threads have tried, so
+        # the budget check must count reservations, not only settled spend.
+        prompt = "q" * 40
+        spend = Spend(budget_usd=cost_usd(PRICED, max_prompt_tokens(prompt), 1) * 2)
+        release = threading.Event()
+
+        class Blocking(CountingBackend):
+            def next_token(self, prompt: str, *, model: str) -> NextToken:
+                release.wait(5)
+                return super().next_token(prompt, model=model)
+
+        backend = Blocking(prompt_eval_count=10)
+        metered = MeteredBackend(backend, spend)
+        refused: list[BudgetExceeded] = []
+
+        def call() -> None:
+            try:
+                metered.next_token(prompt, model=PRICED)
+            except BudgetExceeded as e:
+                refused.append(e)
+
+        threads = [threading.Thread(target=call) for _ in range(6)]
+        for t in threads:
+            t.start()
+        for _ in range(500):
+            if len(refused) == 4:
+                break
+            threading.Event().wait(0.01)
+        self.assertEqual(len(refused), 4)  # decided while 2 calls were still in flight
+        release.set()
+        for t in threads:
+            t.join()
+        self.assertEqual(backend.calls, 2)
+        self.assertEqual(spend.reserved_usd, 0)
+
+    def test_reservation_bounds_the_reported_charge_for_non_ascii_text(self) -> None:
+        prompt = "日本語のテキスト" * 50  # 3 UTF-8 bytes per char; chars/4 would under-reserve
+        reported = len(prompt.encode("utf-8")) + 100
+        spend = Spend(budget_usd=cost_usd(PRICED, max_prompt_tokens(prompt), 1) * Decimal("1.5"))
+        metered = MeteredBackend(CountingBackend(prompt_eval_count=reported), spend)
+        metered.next_token(prompt, model=PRICED)
+        with self.assertRaises(BudgetExceeded):  # a chars/4 reservation would let this one through
+            metered.next_token(prompt, model=PRICED)
+        self.assertLessEqual(spend.spent_usd, spend.budget_usd)
+
+    def test_unreachable_backend_returns_its_reservation(self) -> None:
+        class Down:
+            def next_token(self, prompt: str, *, model: str) -> NextToken:
+                raise OllamaUnreachable("connection refused")
+
+        spend = Spend(budget_usd=Decimal("1"))
+        with self.assertRaises(OllamaUnreachable):
+            MeteredBackend(Down(), spend).next_token("hi", model=PRICED)
+        self.assertEqual(spend.reserved_usd, 0)
+
+    def test_failure_after_connecting_keeps_its_reservation(self) -> None:
+        class Broken:
+            def next_token(self, prompt: str, *, model: str) -> NextToken:
+                raise OllamaError("Ollama HTTP 500")
+
+        spend = Spend(budget_usd=Decimal("1"))
+        with self.assertRaises(OllamaError):
+            MeteredBackend(Broken(), spend).next_token("hi", model=PRICED)
+        self.assertGreater(spend.reserved_usd, 0)
+
+    def test_budget_flag_rejects_non_finite_and_negative_values(self) -> None:
+        self.assertEqual(parse_budget("0.25"), Decimal("0.25"))
+        self.assertEqual(parse_budget("0"), Decimal(0))
+        for bad in ("abc", "NaN", "Infinity", "-1"):
+            with self.subTest(bad=bad), self.assertRaises(argparse.ArgumentTypeError):
+                parse_budget(bad)
 
     def test_unpriced_cloud_model_is_refused(self) -> None:
         backend = CountingBackend()

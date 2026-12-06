@@ -6,10 +6,9 @@ import argparse
 import json
 import sys
 import unittest
-from decimal import Decimal
 from pathlib import Path
 
-from .context import RUN_BUDGET_USD
+from .context import RUN_BUDGET_USD, parse_budget
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -145,13 +144,13 @@ def build_parser() -> argparse.ArgumentParser:
     pick_p.add_argument("--id", default="q")
     pick_p.add_argument("--model", default="llama3.2")
     pick_p.add_argument("--keep-alive", default="0", help="Ollama keep_alive; default 0 unloads after the call")
-    pick_p.add_argument("--budget-usd", type=Decimal, default=RUN_BUDGET_USD, help="hard stop for this run's model spend")
+    pick_p.add_argument("--budget-usd", type=parse_budget, default=RUN_BUDGET_USD, help="hard stop for this run's model spend")
     pick_p.set_defaults(func=cmd_pick)
 
     serve_p = sub.add_parser("serve", help="loopback HTTP")
     serve_p.add_argument("--host", default="127.0.0.1")
     serve_p.add_argument("--port", type=int, default=7340)
-    serve_p.add_argument("--budget-usd", type=Decimal, default=RUN_BUDGET_USD, help="hard stop for this server's model spend")
+    serve_p.add_argument("--budget-usd", type=parse_budget, default=RUN_BUDGET_USD, help="hard stop for this server's model spend")
     serve_p.set_defaults(func=cmd_serve)
 
     gate_p = sub.add_parser("gate", help="scan-first PR verdict; model off unless --with-model")
@@ -160,7 +159,7 @@ def build_parser() -> argparse.ArgumentParser:
     gate_p.add_argument("--body", default="")
     gate_p.add_argument("--with-model", action="store_true", help="optional local Ollama yes/no; never unblocks secrets")
     gate_p.add_argument("--model", default="llama3.2")
-    gate_p.add_argument("--budget-usd", type=Decimal, default=RUN_BUDGET_USD, help="hard stop for this run's model spend")
+    gate_p.add_argument("--budget-usd", type=parse_budget, default=RUN_BUDGET_USD, help="hard stop for this run's model spend")
     gate_p.set_defaults(func=cmd_gate)
 
     compact_p = sub.add_parser("compact", help="keep/drop tool traces; last observation per path/cmd")
