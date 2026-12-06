@@ -7,7 +7,7 @@ Run affected offline checks. No model calls, installs or publication by default.
 Use the supplied skills/context map; no private domain memory is bundled.
 
 Before every public push or release, follow the public-content review linked in
-CONTRIBUTING.md. Review exact files, artifacts, commit metadata and newly reachable
-history for secrets and personal data; run available scans and resolve findings
+CONTRIBUTING.md. `python check.py` scans files and commit emails; review by hand the artifacts,
+newly reachable history and personal data it can't see, and resolve findings
 before upload. A clean scan is not sufficient. Report the checked scope and retain
 experimental-status and evidence limitations. Never publish raw private receipts.

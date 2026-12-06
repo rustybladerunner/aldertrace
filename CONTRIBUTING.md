@@ -8,8 +8,8 @@ For routing changes, show both the model's recommendation and the action that
 passed the evidence checks. For cost claims, count routing, retries, and rejected
 recommendations. If a measurement is missing, say so.
 
-The v002 study is frozen. Don't change its cases, labels, thresholds, or source
-to make a new result pass. Put new behavior in a new version with fresh cases.
+The v002 study is frozen; `python check.py` verifies its recorded hashes. Put new
+behavior in a new version with fresh cases.
 Passing a synthetic test doesn't establish a live-model result.
 
 Run the affected offline tests. The basic README commands make no provider calls.
@@ -18,11 +18,10 @@ This repo grants no spending allowance. A live run needs explicit authorization
 and a budget record.
 
 Before every public update, follow the [privacy checklist](https://github.com/rustybladerunner/jev-skills/blob/main/PUBLICATION.md).
-Check files, release archives, and reachable history. Run available scans, review
-the findings before upload, and record exactly what was checked and any limits.
-Use synthetic examples. Never include credentials, private source material,
-machine paths, hardware identifiers, or raw agent conversations. A clean scan
-doesn't replace review of the content and metadata.
+`python check.py` enforces the mechanical part. Review by hand what it can't see:
+release archives, reachable history, private source material, hardware
+identifiers and raw agent conversations. Use synthetic examples, and record what
+was checked and any limits.
 
 AI assistance is welcome. Say what ran, what was reviewed, and what remains
 untested. A model's approval is one review, not proof of safety. Use the
