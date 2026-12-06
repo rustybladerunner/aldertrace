@@ -43,16 +43,12 @@ Use an existing Python 3.11+ installation. The offline example and core checks
 use the standard library. They need no account, key, model download, or paid call.
 
 ```sh
-python -B skills/examples/demo.py
-python -B -m unittest discover -s skills/examples -v
 python -B experiments/v002/reproduce.py --hashes-only
 python -B -m unittest discover -s tests
 ```
 
-The example runs real checks on disposable synthetic files. Of five proposed
-skips, it permits one and rejects four. Its assumed token counts also show how
-routing can cost more than it saves. Those values teach the accounting; they
-don't measure a model.
+The offline skip-review example lives with the workflows in
+[jev-skills](https://github.com/rustybladerunner/jev-skills#install-and-use).
 
 On Windows, replay the recorded experiment:
 
@@ -109,9 +105,9 @@ another live model comparison.
 
 ## Use the workflows
 
-[jev-integrate and jev-hypothesize](skills/README.md) describe how we review
-changes and test claims. They include a project-context template and the example
-above. You can use them in another Jev project without private Aldertrace notes.
+[jev-integrate and jev-hypothesize](https://github.com/rustybladerunner/jev-skills)
+describe how we review changes and test claims. They live in jev-skills, with a
+project-context template and an offline example. You can use them in another Jev project without private Aldertrace notes.
 They don't grant permission to execute actions or spend money.
 
 ## Evidence, privacy, and source records
