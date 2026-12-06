@@ -42,11 +42,27 @@ time or money overall. The completed v002 data, thresholds, and code stay frozen
 Use an existing Python 3.11+ installation. The offline example and core checks
 use the standard library. They need no account, key, model download, or paid call.
 
+Run all the checks with one command:
+
+```sh
+python check.py
+```
+
+It runs the four commands below, prints one PASS or FAIL line for each, and
+exits non-zero if any fail. You can also run them one at a time:
+
 ```sh
 python -B skills/examples/demo.py
 python -B -m unittest discover -s skills/examples -v
 python -B experiments/v002/reproduce.py --hashes-only
 python -B -m unittest discover -s tests
+```
+
+To run `check.py` before every push, opt in to the repo's git hook. A failing
+check then blocks the push:
+
+```sh
+git config core.hooksPath .githooks
 ```
 
 The example runs real checks on disposable synthetic files. Of five proposed
