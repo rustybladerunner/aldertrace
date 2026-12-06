@@ -10,7 +10,9 @@ import argparse
 import logging
 import math
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from .ollama import Backend, NextToken, OllamaUnreachable
@@ -129,6 +131,7 @@ class Spend:
     def reserve(self, model: str, prompt_tokens: int, max_output_tokens: int) -> Decimal:
         worst = cost_usd(model, prompt_tokens, max_output_tokens)
         with self._lock:
+            self._start_period()
             if self.spent_usd + self.reserved_usd + worst > self.budget_usd:
                 raise BudgetExceeded(
                     f"call to {model} could cost ${worst}; "
@@ -145,6 +148,7 @@ class Spend:
     def settle(self, reservation: Decimal, model: str, input_tokens: int, output_tokens: int) -> Decimal:
         cost = cost_usd(model, input_tokens, output_tokens)
         with self._lock:
+            self._start_period()
             self.reserved_usd -= reservation
             self.spent_usd += cost
             row = {
@@ -160,12 +164,45 @@ class Spend:
         log.info("model call %s", row)
         return cost
 
+    def _start_period(self) -> None:
+        """Called under the lock before every change. A run has one period: its life."""
+
     def summary(self) -> dict:
         return {
             "budget_usd": str(self.budget_usd),
             "spent_usd": str(self.spent_usd),
             "calls": len(self.calls),
         }
+
+
+def _utc_today() -> date:
+    return datetime.now(timezone.utc).date()
+
+
+@dataclass
+class DailySpend(Spend):
+    """A server's spend: the budget applies per UTC day and resets at midnight.
+
+    Reservations still in flight carry over, so a call started before midnight
+    is settled against the new day and can never be lost from the ledger.
+    """
+
+    today: Callable[[], date] = _utc_today
+    day: date | None = None
+
+    def _start_period(self) -> None:
+        current = self.today()
+        if self.day != current:
+            if self.day is not None:
+                log.info("spend reset for %s; %s spent on %s", current, self.spent_usd, self.day)
+            self.day = current
+            self.spent_usd = Decimal(0)
+            self.calls.clear()
+
+    def summary(self) -> dict:
+        with self._lock:
+            self._start_period()
+            return {**super().summary(), "day": str(self.day)}
 
 
 class MeteredBackend:

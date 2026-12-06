@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import threading
 import unittest
+from datetime import date
 from decimal import Decimal
 
 from logitpick.context import (
@@ -12,6 +13,7 @@ from logitpick.context import (
     MAX_RESULT,
     BudgetExceeded,
     ContextTooLarge,
+    DailySpend,
     MeteredBackend,
     Spend,
     UnpricedModel,
@@ -200,6 +202,36 @@ class SpendTests(unittest.TestCase):
         with self.assertRaises(UnpricedModel):
             MeteredBackend(backend).next_token("hi", model="gpt-oss:120b-cloud")
         self.assertEqual(backend.calls, 0)
+
+
+class DailySpendTests(unittest.TestCase):
+    def test_budget_resets_on_the_next_utc_day(self) -> None:
+        clock = [date(2026, 12, 6)]
+        prompt = "p" * 400
+        spend = DailySpend(budget_usd=cost_usd(PRICED, max_prompt_tokens(prompt), 1), today=lambda: clock[0])
+        metered = MeteredBackend(CountingBackend(prompt_eval_count=10), spend)
+        metered.next_token(prompt, model=PRICED)
+        with self.assertRaises(BudgetExceeded):
+            metered.next_token(prompt, model=PRICED)
+        clock[0] = date(2026, 12, 7)
+        metered.next_token(prompt, model=PRICED)
+        self.assertEqual(spend.summary()["day"], "2026-12-07")
+        self.assertEqual(spend.summary()["calls"], 1)
+
+    def test_a_call_in_flight_at_midnight_settles_on_the_new_day(self) -> None:
+        clock = [date(2026, 12, 6)]
+        spend = DailySpend(budget_usd=Decimal("1"), today=lambda: clock[0])
+        reservation = spend.reserve(PRICED, 100, 1)
+        clock[0] = date(2026, 12, 7)
+        spend.settle(reservation, PRICED, 100, 1)
+        self.assertEqual(spend.reserved_usd, 0)
+        self.assertEqual(spend.spent_usd, cost_usd(PRICED, 100, 1))
+
+    def test_a_plain_run_spend_never_resets(self) -> None:
+        spend = Spend(budget_usd=Decimal("1"))
+        spend.settle(spend.reserve(PRICED, 100, 1), PRICED, 100, 1)
+        self.assertEqual(spend.summary()["calls"], 1)
+        self.assertNotIn("day", spend.summary())
 
 
 class OrderTests(unittest.TestCase):

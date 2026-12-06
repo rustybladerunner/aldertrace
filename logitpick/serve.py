@@ -8,7 +8,7 @@ from typing import Any
 
 from decimal import Decimal
 
-from .context import RUN_BUDGET_USD, BudgetExceeded, ContextTooLarge, MeteredBackend, Spend, UnpricedModel
+from .context import RUN_BUDGET_USD, BudgetExceeded, ContextTooLarge, DailySpend, MeteredBackend, UnpricedModel
 from .engine import pick
 from .ollama import OllamaBackend, OllamaError
 from .schema import PickError, parse_request
@@ -79,6 +79,6 @@ def serve(
 ) -> ThreadingHTTPServer:
     if host not in ("127.0.0.1", "localhost"):
         raise ValueError("refusing to bind off loopback")
-    PickHandler.backend = MeteredBackend(backend or OllamaBackend(), Spend(budget_usd=budget_usd))
+    PickHandler.backend = MeteredBackend(backend or OllamaBackend(), DailySpend(budget_usd=budget_usd))
     httpd = ThreadingHTTPServer((host, port), PickHandler)
     return httpd

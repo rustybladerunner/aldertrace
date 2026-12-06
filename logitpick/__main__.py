@@ -150,7 +150,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve_p = sub.add_parser("serve", help="loopback HTTP")
     serve_p.add_argument("--host", default="127.0.0.1")
     serve_p.add_argument("--port", type=int, default=7340)
-    serve_p.add_argument("--budget-usd", type=parse_budget, default=RUN_BUDGET_USD, help="hard stop for this server's model spend")
+    serve_p.add_argument("--budget-usd", type=parse_budget, default=RUN_BUDGET_USD, help="hard stop for this server's model spend per UTC day")
     serve_p.set_defaults(func=cmd_serve)
 
     gate_p = sub.add_parser("gate", help="scan-first PR verdict; model off unless --with-model")
