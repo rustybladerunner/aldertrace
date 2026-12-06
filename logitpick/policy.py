@@ -11,8 +11,7 @@ from typing import Any
 BLOCKING = ("hardcoded_secret", "injection_risk")
 SECURITY = ("touches_auth", "weakens_tests")
 NIT = ("debug_leftovers",)
-UNCERTAIN_LO = 0.35
-UNCERTAIN_HI = 0.65
+CONFIDENT_YES = 0.65  # p_yes must be above this for a critical check to pass
 CRITICAL_MODEL = ("description_matches", "breaks_api")
 
 
@@ -31,7 +30,7 @@ def apply_policy(
         return _verdict("security_review", security, model_used, "auth or tests look risky")
 
     # A critical model check passes only on a well-formed, confident yes. A
-    # confident no, a 0.35-0.65 answer, or an answer whose option codes were
+    # confident no, any answer at or below CONFIDENT_YES, or an answer whose option codes were
     # missing from top-k (status other than "ok") all go to a person.
     unconfirmed = []
     for cid in CRITICAL_MODEL:
@@ -39,7 +38,7 @@ def apply_policy(
         if not c or c.get("lane") != "model":
             continue
         p = c.get("p_yes")
-        if c.get("status") != "ok" or not isinstance(p, float) or p <= UNCERTAIN_HI:
+        if c.get("status") != "ok" or not isinstance(p, float) or p <= CONFIDENT_YES:
             unconfirmed.append(cid)
     if unconfirmed:
         return _verdict("escalate", unconfirmed, model_used, "critical model check not a confident yes")
