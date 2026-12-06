@@ -8,7 +8,7 @@ Status: design frozen in this document; experimental assets are not yet frozen o
 
 Can evidence-aware prerequisite routing reduce a coding agent's onboarding cost without increasing unsafe skips?
 
-`agent-syllabus` supplies ordered prerequisites and explicit skip conditions. `exactly-one` is the intended public name of the existing private `logitpick/` decision tool; no extraction, renaming, or publication is authorized by this protocol. Jev is an experimental decision backend, not a NightDesk chat provider.
+A separate prerequisite planner supplies ordered prerequisites and explicit skip conditions. `exactly-one` is the intended public name of the existing private `logitpick/` decision tool; no extraction, renaming, or publication is authorized by this protocol. Jev is an experimental decision backend, not a chat provider for other tools.
 
 The experiment separates machine-verifiable evidence (revision, path, command, exit status) from semantic evidence (whether an explanation demonstrates the required understanding). A model may recommend a route; trusted code must enforce machine-verifiable prerequisites. Results must distinguish raw model recommendations from the actions the enforcement layer would permit.
 
@@ -102,7 +102,7 @@ Deliverables: protocol, frozen synthetic dataset/manifest, documented runner, ra
 
 No inference is authorized merely by this document. The existing $0.10 smoke-test scope does not authorize the larger benchmark, a conventional paid model, or loading a local model. Estimate those costs and obtain an explicit aggregate cap before execution. Never change billing settings or auto-recharge.
 
-Use only synthetic/public benchmark content for cloud calls. Never transmit credentials in logs, user emails/notes/calendar, real transcripts, private corpus, or private workspace documentation. Read keys from the existing local environment without copying them into artifacts. No installs, production provider edits, service restarts, queue draining, public extraction, GitHub creation, or push are required. Preserve concurrent agent-syllabus and NightDesk work. No commits are part of this drafting step.
+Use only synthetic/public benchmark content for cloud calls. Never transmit credentials in logs, user emails/notes/calendar, real transcripts, private corpus, or private workspace documentation. Read keys from the existing local environment without copying them into artifacts. No installs, production provider edits, service restarts, queue draining, public extraction, GitHub creation, or push are required. Preserve concurrent work in other projects. No commits are part of this drafting step.
 
 ## Amendment log
 
