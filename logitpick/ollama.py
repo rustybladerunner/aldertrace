@@ -24,6 +24,7 @@ class NextToken:
     alts: tuple[TokenAlt, ...]
     eval_count: int | None
     eval_duration_ns: int | None
+    prompt_eval_count: int | None = None
 
 
 class Backend(Protocol):
@@ -32,6 +33,10 @@ class Backend(Protocol):
 
 class OllamaError(RuntimeError):
     pass
+
+
+class OllamaUnreachable(OllamaError):
+    """No connection was made, so the request was never sent or billed."""
 
 
 class OllamaBackend:
@@ -71,7 +76,7 @@ class OllamaBackend:
             detail = e.read().decode("utf-8", errors="replace")[:500]
             raise OllamaError(f"Ollama HTTP {e.code}: {detail}") from e
         except urllib.error.URLError as e:
-            raise OllamaError(f"Ollama unreachable at {self.host}: {e}") from e
+            raise OllamaUnreachable(f"Ollama unreachable at {self.host}: {e}") from e
 
         generated = data.get("response")
         rows = data.get("logprobs")
@@ -95,7 +100,14 @@ class OllamaBackend:
             raise OllamaError("no usable top_logprobs entries")
         eval_count = data.get("eval_count") if isinstance(data.get("eval_count"), int) else None
         eval_ns = data.get("eval_duration") if isinstance(data.get("eval_duration"), int) else None
-        return NextToken(generated=generated, alts=tuple(alts), eval_count=eval_count, eval_duration_ns=eval_ns)
+        prompt_count = data.get("prompt_eval_count") if isinstance(data.get("prompt_eval_count"), int) else None
+        return NextToken(
+            generated=generated,
+            alts=tuple(alts),
+            eval_count=eval_count,
+            eval_duration_ns=eval_ns,
+            prompt_eval_count=prompt_count,
+        )
 
     def unload(self, model: str) -> None:
         body = json.dumps({"model": model, "keep_alive": 0}).encode("utf-8")

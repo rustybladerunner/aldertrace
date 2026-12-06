@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from typing import Any
 
+from .context import MAX_RESULT, cap_result
 from .diffparse import parse_diff
 from .engine import pick
 from .policy import apply_policy
 from .scans import run_scans
-from .schema import parse_request
+from .schema import MAX_STATE_CHARS, parse_request
 
 
 def gate(
@@ -34,7 +35,14 @@ def gate(
 
 
 def _model_checks(parsed: Any, backend: Any, model: str) -> list[dict[str, Any]]:
-    state = f"Title: {parsed.title}\n\n{parsed.body}\n\nAdded lines:\n{parsed.raw_added[:4000]}"
+    # The PR text gets what MAX_STATE_CHARS leaves after the added lines and labels.
+    pr_text = cap_result(
+        f"Title: {parsed.title}\n\n{parsed.body}",
+        source="the PR description",
+        limit=MAX_STATE_CHARS - MAX_RESULT - 100,
+    )
+    added = cap_result(parsed.raw_added, source="the diff passed to `logitpick gate`")
+    state = f"{pr_text}\n\nAdded lines:\n{added}"
     req = parse_request(
         {
             "state": state or "empty diff",

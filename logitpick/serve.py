@@ -6,6 +6,9 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+from decimal import Decimal
+
+from .context import RUN_BUDGET_USD, BudgetExceeded, ContextTooLarge, DailySpend, MeteredBackend, UnpricedModel
 from .engine import pick
 from .ollama import OllamaBackend, OllamaError
 from .schema import PickError, parse_request
@@ -55,12 +58,27 @@ class PickHandler(BaseHTTPRequestHandler):
         except OllamaError as e:
             self._send(502, {"code": "upstream", "message": str(e)})
             return
+        except BudgetExceeded as e:
+            self._send(402, {"code": "budget_exceeded", "message": str(e)})
+            return
+        except ContextTooLarge as e:
+            self._send(413, {"code": "context_too_large", "message": str(e)})
+            return
+        except UnpricedModel as e:
+            self._send(422, {"code": "unpriced_model", "message": str(e)})
+            return
         self._send(200, result)
 
 
-def serve(host: str, port: int, backend: Any | None = None) -> ThreadingHTTPServer:
+def serve(
+    host: str,
+    port: int,
+    backend: Any | None = None,
+    *,
+    budget_usd: Decimal = RUN_BUDGET_USD,
+) -> ThreadingHTTPServer:
     if host not in ("127.0.0.1", "localhost"):
         raise ValueError("refusing to bind off loopback")
-    PickHandler.backend = backend or OllamaBackend()
+    PickHandler.backend = MeteredBackend(backend or OllamaBackend(), DailySpend(budget_usd=budget_usd))
     httpd = ThreadingHTTPServer((host, port), PickHandler)
     return httpd
