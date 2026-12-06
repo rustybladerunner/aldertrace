@@ -29,7 +29,7 @@
   "dataset_relative": "study-v2",
   "heldout_opened": false,
   "implementation_assets": {
-    "EVALUATION_PROTOCOL.md": "af4b5bbcc164a357f103be0f0bf4f479c265d6c17e5e6d72ef57996bcacaab3d",
+    "EVALUATION_PROTOCOL.md": "1f2b7dd6c899fd2219c182926929c1f4aba778701da0d113bec50938b6aa0e47",
     "logitpick/__init__.py": "44e21e71d66380aefcb5bd49a6c2e8aeb007326bbb74fd6bd28745c5d96fd012",
     "logitpick/__main__.py": "17185e2197700bc9cb43a156aefb7b7db35902250ddfd1c6994280b37ff63e7b",
     "logitpick/codes.py": "28660480046569d87b736d2b826facc83dca6de405935edb9e220c11f8b999a9",
