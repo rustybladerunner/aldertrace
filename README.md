@@ -2,6 +2,8 @@
 
 [Code](https://github.com/rustybladerunner/aldertrace) · [Project page](https://impossibletask.dev)
 
+![The v002 study comparison page scrolling through the results, held-out evaluation, memory study and failure cases (18-second recording).](docs/demo.gif)
+
 > **This is experimental. We haven't validated it for production use.**
 > Our results come from a small synthetic study with provisional labels. Zero
 > prohibited skips in that study doesn't establish safety on new inputs. We
