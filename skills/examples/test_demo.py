@@ -51,5 +51,14 @@ class EvidenceBoundaryTests(unittest.TestCase):
                 accounting([{'enforced':'skip','illustrative_read_tokens':500,'illustrative_routing_tokens':bad}])
 
 
+class SharedReferenceTests(unittest.TestCase):
+    def test_both_skills_carry_the_same_context_template(self):
+        # Each skill ships standalone, so the template is copied, not linked.
+        root = Path(__file__).resolve().parents[1]
+        integrate = (root/'jev-integrate'/'references'/'context.md').read_bytes()
+        hypothesize = (root/'jev-hypothesize'/'references'/'context.md').read_bytes()
+        self.assertEqual(integrate, hypothesize)
+
+
 if __name__ == '__main__':
     unittest.main()

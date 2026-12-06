@@ -1,5 +1,9 @@
 # Aldertrace
 
+[Code](https://github.com/rustybladerunner/aldertrace) · [Project page](https://impossibletask.dev)
+
+![The v002 study comparison page scrolling through the results, held-out evaluation, memory study and failure cases (18-second recording).](docs/demo.gif)
+
 > **This is experimental. We haven't validated it for production use.**
 > Our results come from a small synthetic study with provisional labels. Zero
 > prohibited skips in that study doesn't establish safety on new inputs. We
@@ -42,6 +46,7 @@ use the standard library. They need no account, key, model download, or paid cal
 python -B skills/examples/demo.py
 python -B -m unittest discover -s skills/examples -v
 python -B experiments/v002/reproduce.py --hashes-only
+python -B -m unittest discover -s tests
 ```
 
 The example runs real checks on disposable synthetic files. Of five proposed
