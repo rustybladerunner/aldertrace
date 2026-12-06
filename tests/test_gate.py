@@ -81,6 +81,34 @@ class GateScanTests(unittest.TestCase):
         self.assertEqual(out["verdict"], "escalate")
         self.assertIn("description_matches", out["reasons"])
 
+    def test_confident_no_escalates(self) -> None:
+        text = (FIX / "docs-typo.diff").read_text(encoding="utf-8")
+        out = gate(text, title="Fix typos", backend=_FixedBackend(("B", -0.01), ("A", -5.0)))
+        self.assertEqual(out["verdict"], "escalate")
+        self.assertIn("description_matches", out["reasons"])
+
+    def test_answer_without_option_codes_escalates(self) -> None:
+        text = (FIX / "docs-typo.diff").read_text(encoding="utf-8")
+        out = gate(text, title="Fix typos", backend=_FixedBackend(("zz", -0.01)))
+        self.assertEqual(out["verdict"], "escalate")
+
+    def test_confident_yes_still_merges(self) -> None:
+        text = (FIX / "docs-typo.diff").read_text(encoding="utf-8")
+        self.assertEqual(gate(text, title="Fix typos", backend=_YesBackend())["verdict"], "merge")
+
+
+class _FixedBackend:
+    def __init__(self, *alts: tuple[str, float]) -> None:
+        self.alts = alts
+
+    def next_token(self, prompt: str, *, model: str) -> NextToken:
+        return NextToken(
+            generated=self.alts[0][0],
+            alts=tuple(TokenAlt(t, lp) for t, lp in self.alts),
+            eval_count=1,
+            eval_duration_ns=1_000_000,
+        )
+
 
 class PolicyUnitTests(unittest.TestCase):
     def test_block_beats_security(self) -> None:

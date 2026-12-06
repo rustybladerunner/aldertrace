@@ -1,7 +1,7 @@
 """Compose scan hits (and optional model answers) into a ship/don't-ship verdict.
 
 The interesting part of the viral Jev PR demo is this file, not the model.
-Blocking secrets/SQL is a scanner. The 0.35–0.65 band is abstention.
+Blocking secrets/SQL is a scanner. Below 0.65, or a malformed answer, is abstention.
 """
 
 from __future__ import annotations
@@ -30,16 +30,19 @@ def apply_policy(
     if security:
         return _verdict("security_review", security, model_used, "auth or tests look risky")
 
-    uncertain = []
+    # A critical model check passes only on a well-formed, confident yes. A
+    # confident no, a 0.35-0.65 answer, or an answer whose option codes were
+    # missing from top-k (status other than "ok") all go to a person.
+    unconfirmed = []
     for cid in CRITICAL_MODEL:
         c = by_id.get(cid)
         if not c or c.get("lane") != "model":
             continue
         p = c.get("p_yes")
-        if isinstance(p, float) and UNCERTAIN_LO <= p <= UNCERTAIN_HI:
-            uncertain.append(cid)
-    if uncertain:
-        return _verdict("escalate", uncertain, model_used, "critical model check in 0.35–0.65")
+        if c.get("status") != "ok" or not isinstance(p, float) or p <= UNCERTAIN_HI:
+            unconfirmed.append(cid)
+    if unconfirmed:
+        return _verdict("escalate", unconfirmed, model_used, "critical model check not a confident yes")
 
     nits = [c["id"] for c in checks if c["id"] in NIT and c.get("hit")]
     docs = by_id.get("docs_only")
