@@ -43,8 +43,8 @@ Reserve durably before dispatch, keep one owner, and reconcile recorded attempts
 
 The following concepts appeared alongside the original Aldertrace work. They do not expand this skill's scope.
 
-Jev is a decision backend; Aldertrace measures and enforces evidence; agent-syllabus orders prerequisites; coding agents/tools implement and test changes. Calyx is an associative-memory candidate, while an actual fly connectome is biological structural data requiring a separate controller design. Neither is interchangeable with Jev or evidence of general reasoning.
+Jev is a decision backend; Aldertrace measures and enforces evidence; a prerequisite-ordering tool orders prerequisites; coding agents/tools implement and test changes. Calyx is an associative-memory candidate, while an actual fly connectome is biological structural data requiring a separate controller design. Neither is interchangeable with Jev or evidence of general reasoning.
 
-Memory comparisons need no-memory, exact-cache and simple-similarity controls, stale/false-reuse measurements and enforcement. Game-AI/Rookweft and biological controller work need their own acceptance criteria, evidence and authorization; routing benchmark results do not transfer automatically.
+Memory comparisons need no-memory, exact-cache and simple-similarity controls, stale/false-reuse measurements and enforcement. Game-AI experiments and biological controller work need their own acceptance criteria, evidence and authorization; routing benchmark results do not transfer automatically.
 
 Append decisions, failures and verification to the project's existing log, update its concise context, and checkpoint the existing goal when one applies. Keep personal/confidential content excluded and repositories at their authorized visibility.
