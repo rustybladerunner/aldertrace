@@ -42,6 +42,7 @@ use the standard library. They need no account, key, model download, or paid cal
 python -B skills/examples/demo.py
 python -B -m unittest discover -s skills/examples -v
 python -B experiments/v002/reproduce.py --hashes-only
+python -B -m unittest discover -s tests
 ```
 
 The example runs real checks on disposable synthetic files. Of five proposed

@@ -30,12 +30,12 @@ class _Fake:
 class ClaimTests(unittest.TestCase):
     def test_readme_names_the_limits(self) -> None:
         lower = README.lower()
-        self.assertIn("not jev", lower)
-        self.assertIn("not calibrated", lower)
-        self.assertIn("incomplete_topk", README)
-        self.assertIn("127.0.0.1", README)
-        self.assertIn("forward_passes", README)
-        self.assertIn("concurrent_questions", README)
+        self.assertIn("this is experimental", lower)
+        self.assertIn("doesn't establish safety on new inputs", lower)
+        self.assertIn("haven't shown lower cost", lower)
+        self.assertIn("-12,240 tokens", README)
+        self.assertIn("isn't a production safety guarantee", " ".join(lower.split()))
+        self.assertIn("independent human review is still missing", lower)
 
     def test_readme_does_not_overclaim(self) -> None:
         lower = README.lower()
@@ -52,9 +52,11 @@ class ClaimTests(unittest.TestCase):
             self.assertNotIn(banned, lower)
 
     def test_publish_gate_exists(self) -> None:
-        self.assertIn("visibility must remain private", PUBLISH)
-        self.assertIn("explicit public-release approval", PUBLISH)
-        self.assertIn("repo-extract", PUBLISH)
+        self.assertIn("privacy checklist", PUBLISH)
+        self.assertIn("Keep the experimental notice and evidence limits", " ".join(PUBLISH.split()))
+        self.assertIn("Don't upload private source history", PUBLISH)
+        self.assertIn("without the owner's authorization", PUBLISH)
+        self.assertIn("Report only the checks that actually ran", PUBLISH)
 
 
 class ServeTests(unittest.TestCase):
