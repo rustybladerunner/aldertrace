@@ -1,0 +1,6 @@
+#!/bin/sh
+# Opt in with: git config core.hooksPath .githooks
+# Runs the README checks and blocks the push if any fail.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+PY=$(command -v python3 || command -v python) || { echo "pre-push: no python found" >&2; exit 1; }
+exec "$PY" -B check.py
