@@ -28,3 +28,6 @@ runs/
 
 # Separate author-review material; excluded from the initial public cut
 research/calyx-v1.0.7/
+
+# Local taste references (real outside names). Never commit; see taste.example/README.md.
+taste/
